@@ -7,6 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from hyperled_core import (
     ALLOWED_COLOR_ORDERS,
     WebAuthManager,
+    build_led_blink_index_payload,
+    build_led_direction_chase_sequence,
     build_led_direction_test_payload,
     build_rgb_wizard_color_payload,
     extract_driver_schemas,
@@ -92,16 +94,22 @@ class RgbWizardAndHardwareTests(unittest.TestCase):
                     f"Failed for current={current_order}, physical={physical_order}",
                 )
 
-    def test_direction_test_payload(self):
+    def test_direction_test_and_blink_index_payloads(self):
         payload = build_led_direction_test_payload(10, start_index=0)
-        self.assertEqual(payload["command"], "color")
-        self.assertEqual(len(payload["color"]), 30)
-        # LED #1 is bright white [255, 255, 255]
-        self.assertEqual(payload["color"][:3], [255, 255, 255])
-        # LED #2 is cyan tail [0, 215, 255]
-        self.assertEqual(payload["color"][3:6], [0, 215, 255])
-        # Unlit LEDs are [0, 0, 0]
-        self.assertEqual(payload["color"][12:15], [0, 0, 0])
+        self.assertEqual(payload["command"], "leddevice")
+        self.assertEqual(payload["subcommand"], "identify")
+        self.assertEqual(payload["ledDeviceType"], "blink")
+        self.assertEqual(payload["params"], {"blinkIndex": 0})
+
+        stop_blink = build_led_blink_index_payload(-1)
+        # -2 (< 0 and != -1) enters HyperHDR's LedDevice::identifyLed() to reset _blinkIndex = -1
+        self.assertEqual(stop_blink["params"], {"blinkIndex": -2})
+
+        seq = build_led_direction_chase_sequence(20, start_index=0, cycles=2)
+        self.assertGreater(len(seq), 8)
+        self.assertEqual(seq[0], (0, 0.85))
+        self.assertEqual(seq[1][0], 1)
+        self.assertEqual(seq[-1][0], 0)
 
         clr = build_rgb_wizard_color_payload("clear")
         self.assertEqual(clr["command"], "clear")
