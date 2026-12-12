@@ -30,7 +30,7 @@ from .web_auth import (
     validate_http_host_and_origin,
 )
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 
 __all__ = [
     "ALLOWED_COLOR_ORDERS",
