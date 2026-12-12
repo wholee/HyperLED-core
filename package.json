@@ -1,0 +1,24 @@
+{
+  "name": "@hyperled/ui",
+  "version": "2.1.0",
+  "description": "Shared cross-platform React/TypeScript editors and LED Hardware/2D Layout wizards for HyperLED (Decky Gaming Mode & Local Web UI)",
+  "type": "module",
+  "main": "ui/src/index.ts",
+  "types": "ui/src/index.ts",
+  "files": [
+    "ui/src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "test:python": "python3 -m unittest discover -s tests -v"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "author": "wholee",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wholee/HyperLED-core.git"
+  }
+}

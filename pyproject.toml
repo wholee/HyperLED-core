@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hyperled-core"
+version = "2.1.0"
+description = "Shared Python stdlib engine for HyperLED (headless HyperHDR LED hardware RPC, 2D perimeter layout generator, and Web UI ticket/PIN auth)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "wholee" }]
+
+[tool.setuptools.packages.find]
+where = ["python"]
