@@ -14,6 +14,8 @@ from hyperled_core import (
     extract_driver_schemas,
     generate_led_layout,
     normalize_discovered_devices,
+    resolve_driver_label,
+    resolve_field_title,
     resolve_rgb_byte_order,
     sanitize_hyperhdr_leds_array,
     validate_http_host_and_origin,
@@ -139,8 +141,21 @@ class RgbWizardAndHardwareTests(unittest.TestCase):
         )
         by_type = {s["type"]: s for s in schemas}
         self.assertIn("wled", by_type)
-        self.assertIn("apa102", by_type)
+        self.assertIn("hyperk", by_type)
+        self.assertNotIn("apa102", by_type)
+        self.assertNotIn("lightpack", by_type)
         self.assertEqual(by_type["wled"]["fields"][0]["key"], "host")
+
+        # Optional legacy drivers appear when reported in available_types
+        legacy_schemas = extract_driver_schemas(
+            None,
+            available_types={"wled", "lightpack"},
+        )
+        legacy_types = {s["type"] for s in legacy_schemas}
+        self.assertIn("wled", legacy_types)
+        self.assertIn("lightpack", legacy_types)
+        self.assertEqual(resolve_driver_label("hyperk"), "Hyperk (Network Wi-Fi / ESP)")
+        self.assertEqual(resolve_field_title("host", "edt_dev_spec_targetIpHost_title"), "Controller Hostname or IP")
 
         devs = normalize_discovered_devices(
             "wled",
