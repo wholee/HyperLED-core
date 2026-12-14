@@ -695,9 +695,11 @@ export function ProfilesTab({
         </label>
 
         <details className="section-details">
-          <summary>8-Row RGB Calibration Matrix</summary>
+          <summary>
+            Color Calibration Matrix ({ch0.classic_config ? "3-Channel" : "8-Channel"})
+          </summary>
           <div className="rgb-matrix-grid">
-            {RGB_MATRIX_CHANNELS.map(({ key, label, defaultRgb }) => {
+            {(ch0.classic_config ? RGB_MATRIX_CHANNELS.slice(0, 3) : RGB_MATRIX_CHANNELS).map(({ key, label, defaultRgb }) => {
               const raw = Array.isArray(ch0[key]) && (ch0[key] as number[]).length >= 3
                 ? (ch0[key] as number[])
                 : defaultRgb;
