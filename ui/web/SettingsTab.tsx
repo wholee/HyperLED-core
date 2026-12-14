@@ -49,11 +49,17 @@ export function SettingsTab({
   const [hasInternalPanel, setHasInternalPanel] = useState(true);
   const [effects, setEffects] = useState<string[]>([]);
   const [startupEffect, setStartupEffect] = useState<StartupEffectCfg>(DEFAULT_STARTUP_EFFECT);
+  const [remotePair, setRemotePair] = useState<{ paired: boolean; host: string; port: number }>({
+    paired: false,
+    host: "",
+    port: 8095,
+  });
+  const [remotePin, setRemotePin] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadSettings = useCallback(async () => {
     try {
-      const [configRes, monRes, capRes, effRes, fgRes] = await Promise.all([
+      const [configRes, monRes, capRes, effRes, fgRes, pairRes] = await Promise.all([
         transport.call<Record<string, unknown>>("get_config"),
         transport.call<unknown>("get_kms_monitors").catch(() => []),
         transport
@@ -61,8 +67,16 @@ export function SettingsTab({
           .catch(() => ({}) as { has_internal_panel?: boolean }),
         transport.call<string[]>("get_available_effects").catch(() => []),
         transport.call<Partial<StartupEffectCfg>>("get_startup_effect").catch(() => ({} as Partial<StartupEffectCfg>)),
+        transport
+          .call<{ paired?: boolean; host?: string; port?: number }>("get_remote_pairing_status")
+          .catch(() => ({} as { paired?: boolean; host?: string; port?: number })),
       ]);
       setCfg(configRes || {});
+      setRemotePair({
+        paired: Boolean(pairRes?.paired),
+        host: String(pairRes?.host || ""),
+        port: Number(pairRes?.port || 8095),
+      });
 
       const parsedMonitors: MonitorEntry[] = [];
       if (Array.isArray(monRes)) {
@@ -133,6 +147,36 @@ export function SettingsTab({
       onBanner(msg || "Startup effect saved.", "ok");
     } catch (e) {
       onBanner(`Failed saving startup effect: ${e instanceof Error ? e.message : String(e)}`, "err");
+    }
+  };
+
+  const handlePairRemote = async () => {
+    try {
+      const res = await transport.call<{ paired?: boolean; host?: string; port?: number }>(
+        "pair_remote_hyperled",
+        remotePair.host,
+        remotePair.port,
+        remotePin
+      );
+      setRemotePair({
+        paired: Boolean(res?.paired),
+        host: String(res?.host || remotePair.host),
+        port: Number(res?.port || remotePair.port),
+      });
+      setRemotePin("");
+      onBanner(`Paired with remote HyperLED box at ${remotePair.host}:${remotePair.port}.`, "ok");
+    } catch (e) {
+      onBanner(`Remote pairing failed: ${e instanceof Error ? e.message : String(e)}`, "err");
+    }
+  };
+
+  const handleUnpairRemote = async () => {
+    try {
+      await transport.call("unpair_remote_hyperled");
+      setRemotePair({ paired: false, host: "", port: 8095 });
+      onBanner("Unpaired remote HyperLED box.", "ok");
+    } catch (e) {
+      onBanner(`Unpair failed: ${e instanceof Error ? e.message : String(e)}`, "err");
     }
   };
 
@@ -313,6 +357,65 @@ export function SettingsTab({
           <button type="button" className="btn btn-primary btn-block" onClick={() => void handleSaveStartupEffect()}>
             Save Startup Effect
           </button>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Remote HyperLED Box Pairing</h2>
+        <p className="hint">
+          Pair with another HyperLED daemon over LAN, VLAN, or Tailscale/WireGuard using its 6-digit PIN so profiles apply remotely with full local admin privileges.
+        </p>
+        <div className="profile-mode-bar">
+          <div className="profile-mode-info">
+            <span className={remotePair.paired ? "mode-badge" : "mode-badge pinned"}>
+              {remotePair.paired ? "PAIRED" : "NOT PAIRED"}
+            </span>
+            <span>
+              {remotePair.paired ? `${remotePair.host}:${remotePair.port}` : "No remote HyperLED box paired"}
+            </span>
+          </div>
+          {remotePair.paired ? (
+            <button type="button" className="btn btn-danger" onClick={() => void handleUnpairRemote()}>
+              Unpair
+            </button>
+          ) : null}
+        </div>
+        <div className="form-grid">
+          <label className="field">
+            <span>Remote Host / IP</span>
+            <input
+              type="text"
+              placeholder="e.g. 192.168.1.50 or batocera.local"
+              value={remotePair.host}
+              onChange={(e) => setRemotePair((prev) => ({ ...prev, host: e.target.value }))}
+            />
+          </label>
+          <label className="field">
+            <span>Remote Web UI Port</span>
+            <input
+              type="number"
+              min={1024}
+              max={65535}
+              value={remotePair.port}
+              onChange={(e) => setRemotePair((prev) => ({ ...prev, port: Number(e.target.value) }))}
+            />
+          </label>
+          <label className="field">
+            <span>6-Digit Pairing PIN</span>
+            <div className="inline-inputs">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="6-digit PIN"
+                value={remotePin}
+                onChange={(e) => setRemotePin(e.target.value)}
+              />
+              <button type="button" className="btn btn-primary" onClick={() => void handlePairRemote()}>
+                Pair Remote Box
+              </button>
+            </div>
+          </label>
         </div>
       </section>
 

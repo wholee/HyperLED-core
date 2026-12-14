@@ -42,7 +42,7 @@ interface WebUiQrInfo {
 export function WebApp() {
   const [authed, setAuthed] = useState(false);
   const [bootChecked, setBootChecked] = useState(false);
-  const [version, setVersion] = useState("2.7.0");
+  const [version, setVersion] = useState("2.8.0");
   const [pinHintPath, setPinHintPath] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [authError, setAuthError] = useState("");
