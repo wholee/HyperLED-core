@@ -196,8 +196,10 @@ export function ProfilesTab({
       <section className="card">
         <h2>Profile Selection</h2>
         <div className="profile-mode-bar">
-          <div>
-            <span className="pill">{profileState.mode === "pinned" ? "PINNED" : "AUTO"}</span>{" "}
+          <div className="profile-mode-info">
+            <span className={profileState.mode === "pinned" ? "mode-badge pinned" : "mode-badge"}>
+              {profileState.mode === "pinned" ? "PINNED" : "AUTO"}
+            </span>
             <span>Active: {profileState.active_profile_name || profileState.active_profile || "Global profile"}</span>
           </div>
           <button type="button" className="btn" onClick={() => void handleTogglePin()}>

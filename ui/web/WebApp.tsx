@@ -30,7 +30,7 @@ interface LiveStatusPayload {
 export function WebApp() {
   const [authed, setAuthed] = useState(false);
   const [bootChecked, setBootChecked] = useState(false);
-  const [version, setVersion] = useState("2.5.0");
+  const [version, setVersion] = useState("2.5.1");
   const [pinHintPath, setPinHintPath] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [authError, setAuthError] = useState("");
@@ -140,8 +140,11 @@ export function WebApp() {
   if (!authed) {
     return (
       <div id="auth-gate" className="auth-gate">
-        <div className="auth-card">
-          <h1>HyperLED Local Setup</h1>
+        <div className="card auth-card">
+          <div className="brand-row">
+            <span className="brand-dot" />
+            <h1>HyperLED Local Setup</h1>
+          </div>
           <p className="muted">
             Enter the 6-digit pairing PIN (or launch directly from the SteamOS Desktop Mode system tray icon).
           </p>
@@ -150,7 +153,7 @@ export function WebApp() {
               Local fallback PIN file: {pinHintPath}
             </p>
           ) : null}
-          <form id="pin-form" onSubmit={(e) => void handlePinSubmit(e)}>
+          <form id="pin-form" className="pin-form" onSubmit={(e) => void handlePinSubmit(e)}>
             <input
               id="pin-input"
               type="text"
@@ -193,7 +196,7 @@ export function WebApp() {
       <HyperledPrimitivesProvider primitives={webPrimitives}>
         <div id="app-shell" className="app-shell">
           <header className="topbar">
-            <div className="brand">
+            <div className="topbar-brand">
               <span className={`status-dot ${status.running && br.running ? "on" : "off"}`} />
               <div>
                 <div className="brand-title">
@@ -202,7 +205,7 @@ export function WebApp() {
                     v{version}
                   </span>
                 </div>
-                <div id="status-summary" className="status-summary">
+                <div id="status-summary" className="telemetry-line">
                   {statusSummary}
                 </div>
               </div>
