@@ -269,7 +269,7 @@ export function SettingsTab({
             ["auto_hdr", "Automatic HDR Detection & Tone Mapping", "Toggle HyperHDR 3D LUT automatically on 10-bit PQ/HLG signals"],
             ["show_hdr_option", "Per-Game HDR Override", "Allow custom profiles to manually override Automatic HDR tone mapping"],
             ["desktop_tray_icon", "Desktop Mode Tray Icon", "Show HyperLED in the Linux Desktop system tray"],
-            ["web_ui_lan_access", "Allow LAN / Phone Access", "Bind Web UI to 0.0.0.0 so phones and tablets can connect via QR code or 6-digit PIN"],
+            ["web_ui_lan_access", "Allow LAN / Phone Access", "Let phones, tablets, or other devices on your home Wi-Fi open HyperLED setup using a QR code or 6-digit PIN"],
             ["auto_profile_switching", "Automatic Desktop Profile Switching", "Switch profiles automatically based on running games and apps"],
             ["debug_logging", "Debug Logging", "Write verbose HyperLED, HyperHDR, and bridge logs"],
           ] as Array<[string, string, string]>

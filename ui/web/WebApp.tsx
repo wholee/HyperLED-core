@@ -313,7 +313,7 @@ export function WebApp() {
                   </div>
                 ) : null}
                 <p className="muted">
-                  Scan with your phone or tablet on the same Wi-Fi network. The link signs in automatically for 5 minutes (use the PIN if it expires).
+                  Scan with your phone or tablet on the same Wi-Fi network. The link signs in automatically for 1 week (use the PIN if it expires).
                 </p>
                 <div className="action-row" style={{ justifyContent: "center" }}>
                   <button type="button" className="btn" disabled={qrLoading} onClick={() => void openQrModal()}>
