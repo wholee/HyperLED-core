@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           ver="${GITHUB_REF_NAME#v}"
-          tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner -cf - -C python hyperled_core | gzip -n > "artifacts/hyperled-core-python-${ver}.tar.gz"
+          tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner --exclude='__pycache__' --exclude='*.pyc' -cf - -C python hyperled hyperled_core | gzip -n > "artifacts/hyperled-core-python-${ver}.tar.gz"
           tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner -cf - package.json tsconfig.json ui | gzip -n > "artifacts/hyperled-ui-${ver}.tar.gz"
           (cd artifacts && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS)
 
