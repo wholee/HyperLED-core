@@ -217,6 +217,46 @@ class WebAuthTests(unittest.TestCase):
         )
         self.assertFalse(bad_lan_csrf)
 
+        bad_lan_rebind, _ = validate_http_host_and_origin(
+            {"host": "attacker.example:8095", "origin": "http://attacker.example:8095"},
+            allowed_port=8095,
+            allow_lan_hosts=True,
+        )
+        self.assertFalse(bad_lan_rebind)
+
+        ok_mdns, _ = validate_http_host_and_origin(
+            {"host": "steamdeck.local:8095", "origin": "http://steamdeck.local:8095"},
+            allowed_port=8095,
+            allow_lan_hosts=True,
+        )
+        self.assertTrue(ok_mdns)
+
+    def test_pin_rate_limit_and_persisted_sessions(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sess_path = Path(tmp) / "paired-sessions.json"
+            mgr = WebAuthManager(require_auth_on_loopback=True, persist_path=sess_path)
+            pin = mgr.mint_pairing_pin()
+            wrong = "000000" if pin != "000000" else "999999"
+            for _ in range(5):
+                self.assertIsNone(mgr.redeem_pairing_pin(wrong, client_ip="10.0.0.9"))
+            self.assertTrue(mgr.is_pin_rate_limited("10.0.0.9"))
+            # Active PIN invalidated after 5 consecutive failures
+            self.assertIsNone(mgr.get_active_pin())
+            self.assertIsNone(mgr.redeem_pairing_pin(pin, client_ip="10.0.0.9"))
+
+            # Fresh PIN succeeds from another IP and survives reload via hashed file
+            pin2 = mgr.mint_pairing_pin()
+            tok = mgr.redeem_pairing_pin(pin2, client_ip="10.0.0.10", persist=True)
+            self.assertIsNotNone(tok)
+            self.assertTrue(sess_path.is_file())
+            self.assertNotIn(tok, sess_path.read_text(encoding="utf-8"))
+
+            mgr_restarted = WebAuthManager(require_auth_on_loopback=True, persist_path=sess_path)
+            self.assertTrue(mgr_restarted.is_session_valid(tok))
+
     def test_qr_code_svg_generation(self):
         from hyperled_core import generate_qr_matrix, generate_qr_svg
 

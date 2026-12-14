@@ -1,16 +1,26 @@
 # HyperLED-core
 
-Shared Python 3 stdlib engine (`hyperled_core`) and cross-platform React/TypeScript UI library (`@hyperled/ui`) powering [**HyperLED**](https://github.com/wholee/HyperLED) across Gaming Mode (Decky Loader) and Desktop Mode on SteamOS, Linux desktops (Bazzite, CachyOS, Arch, Fedora, Debian/Ubuntu), and Batocera.
+Shared platform-agnostic Python daemon, LED geometry & authentication engine, React Local Web UI, and `@hyperled/ui` component library for the [**HyperLED**](https://github.com/wholee/HyperLED) ecosystem.
 
-## Architecture
+Consumed via SHA-256-verified `artifacts.lock.json` by [**HyperLED-decky**](https://github.com/wholee/HyperLED-decky), [**HyperLED-desktop**](https://github.com/wholee/HyperLED-desktop), and [**HyperLED-batocera**](https://github.com/wholee/HyperLED-batocera).
 
-1. **`hyperled_core` (`python/hyperled_core/`, 100% Python 3 stdlib):**
-   - **`led_layout.py`:** Deterministic 2D LED strip perimeter layout generator (`config.leds` normalized `[0.0 .. 1.0]` `hmin`/`hmax`/`vmin`/`vmax` sampling zones) supporting custom top/bottom/left/right counts, bottom monitor-stand cutouts, wiring start corners, front-facing clockwise/counter-clockwise traversal, fine start offsets, corner zone inclusion, and sampling depth tuning.
-   - **`led_hardware.py`:** Headless HyperHDR `:19444` JSON-RPC controller discovery (`leddevice/discover`, `leddevice/identify`), curated 18-driver physical LED strip/panel/serial/DMX allowlist (`wled`, `adalight`, `ddp`, `hyperk`, `udpraw`, `tpm2`, `tpm2net`, `udpe131`, `udpartnet`, `nanoleaf`, `cololight`, `fadecandy`, `atmoorb`, `skydimo`, `karate`, `atmo`, `dmx`, `sedu`) with compiled driver JSON Schema extraction (`config/getschema`), permutation-invariant 2-click RGB byte-order solver (`colorOrder`), direct LAN/UDP blink probing, and physical LED #1 + direction chase test generator.
-   - **`web_auth.py`:** Unified Local & LAN Web UI authentication using single-use launch tickets (`/auth?ticket=...`), `HttpOnly; SameSite=Strict` session cookies, 6-digit local/pairing PINs, and strict `Host`/`Origin` CSRF & DNS-rebinding guards.
-2. **`@hyperled/ui` (`ui/src/`, React + TypeScript):**
-   - **`HyperledTransportProvider` & `HyperledPrimitivesProvider`:** Decouples shared calibration and hardware editors from `@decky/api` and `@decky/ui` so the same components render with gamepad controls inside Gaming Mode and responsive HTML/CSS widgets in the Local Web UI (`127.0.0.1:8095`).
-   - **`LedHardwareEditor`, `LedPerimeterSvg` & `LedPickerOverlay`:** Guided setup for all 18 physical LED drivers, interactive 2-click RGB byte-order wizard, 2D SVG screen perimeter preview framed by surrounding `-`/`+` edge steppers with live `ledcolors` streaming, live streamed video preview, physical LED #1 direction highlighting, and a full-screen gamepad LED picker overlay.
+## Packages
+
+- **`python/hyperled/`** — Platform-agnostic HyperLED controller (`RuntimeHost`, composed `services/`, `config.py`, `profiles.py`, `profile_watcher.py`, `processes.py`, `web_tray.py` with QR & remote PIN pairing, `tray_helper.py`, `diagnostics.py`).
+- **`python/hyperled_core/`** — Shared primitives: `led_layout.py` (perimeter LED generator), `led_hardware.py` (HyperHDR device discovery & RGB order solver), `web_auth.py` (one-time tickets, rate-limited 6-digit PINs, persistent hashed sessions, DNS-rebinding & CSRF guards), and `qrcode_svg.py` (zero-dependency ISO 18004 QR SVG encoder).
+- **`ui/web/` & `@hyperled/ui` (`ui/src/`)** — Shared React/TypeScript Local Web UI (bundled into `python/hyperled/webui_static/`) and reusable LED hardware/layout components shared with Decky Loader.
+
+## Development & Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+pnpm install && pnpm run typecheck && pnpm run build:web
+```
+
+## Links
+
+- [**Main HyperLED Repository & Documentation**](https://github.com/wholee/HyperLED)
+- [**Bug Reports & Feature Requests**](https://github.com/wholee/HyperLED/issues)
 
 ## License
 

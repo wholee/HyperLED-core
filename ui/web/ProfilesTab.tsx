@@ -147,8 +147,49 @@ export function ProfilesTab({
 
   const refreshApps = async () => {
     try {
-      const apps = await transport.call<DetectedApp[]>("list_detected_apps");
-      setDetectedApps(Array.isArray(apps) ? apps : []);
+      const raw = await transport.call<
+        | DetectedApp[]
+        | {
+            steam_games?: Array<{ app_id: string; name?: string }>;
+            mpris_players?: Array<{ id: string; status?: string }>;
+            wm_classes?: string[];
+            executables?: string[];
+          }
+      >("list_detected_apps");
+      const list: DetectedApp[] = [];
+      if (Array.isArray(raw)) {
+        list.push(...raw);
+      } else if (raw && typeof raw === "object") {
+        for (const g of raw.steam_games ?? []) {
+          if (g?.app_id) {
+            list.push({
+              kind: "steam",
+              value: String(g.app_id),
+              label: `Steam: ${g.name ? `${g.name} (${g.app_id})` : g.app_id}`,
+            });
+          }
+        }
+        for (const m of raw.mpris_players ?? []) {
+          if (m?.id) {
+            list.push({
+              kind: "mpris",
+              value: String(m.id),
+              label: `Media (MPRIS): ${m.id}${m.status ? ` [${m.status}]` : ""}`,
+            });
+          }
+        }
+        for (const wc of raw.wm_classes ?? []) {
+          if (wc) {
+            list.push({ kind: "wm_class", value: String(wc), label: `Window (WM_CLASS): ${wc}` });
+          }
+        }
+        for (const exe of raw.executables ?? []) {
+          if (exe) {
+            list.push({ kind: "executable", value: String(exe), label: `Process: ${exe}` });
+          }
+        }
+      }
+      setDetectedApps(list);
       setPickedAppIdx("");
     } catch (e) {
       onBanner(`App scan failed: ${e instanceof Error ? e.message : String(e)}`, "err");
@@ -280,10 +321,10 @@ export function ProfilesTab({
     try {
       const isPinned = profileState.mode === "pinned";
       if (isPinned) {
-        await transport.call("set_profile_auto_mode", true, "");
+        await transport.call("set_profile_auto_mode");
         onBanner("Returned to Auto profile switching.", "ok");
       } else {
-        await transport.call("set_profile_auto_mode", false, selectedId);
+        await transport.call("apply_game_profile", selectedId, null, false, true);
         onBanner(`Pinned profile "${selectedId}".`, "ok");
       }
       await loadListAndProfile(selectedId);

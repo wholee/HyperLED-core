@@ -345,7 +345,7 @@ export function SettingsTab({
               <input
                 type="number"
                 min={500}
-                max={60000}
+                max={15000}
                 step={250}
                 value={startupEffect.duration_ms}
                 onChange={(e) => setStartupEffect((prev) => ({ ...prev, duration_ms: Number(e.target.value) }))}
