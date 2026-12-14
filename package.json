@@ -1,6 +1,6 @@
 {
   "name": "@hyperled/ui",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Shared cross-platform React/TypeScript editors and LED Hardware/2D Layout wizards for HyperLED (Decky Gaming Mode & Local Web UI)",
   "type": "module",
   "main": "ui/src/index.ts",
@@ -10,7 +10,16 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit --skipLibCheck",
+    "build:webui": "esbuild ui/web/main.tsx --bundle --format=iife --minify --jsx=automatic --target=es2020 --outfile=python/hyperled/webui_static/app.js",
     "test:python": "python3 -m unittest discover -s tests -v"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "esbuild": "^0.25.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.2"
   },
   "peerDependencies": {
     "react": ">=18.0.0"

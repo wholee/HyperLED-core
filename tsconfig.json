@@ -12,5 +12,5 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true
   },
-  "include": ["ui/src"]
+  "include": ["ui/src", "ui/web"]
 }

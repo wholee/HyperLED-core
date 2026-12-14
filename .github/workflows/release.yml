@@ -17,6 +17,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Typecheck & build React Web UI
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          pnpm run build:webui
+
       - name: Run Python unit tests
         run: python3 -m unittest discover -s tests -v
 
