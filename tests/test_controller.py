@@ -74,6 +74,64 @@ class SharedDaemonTests(unittest.TestCase):
         sm = ProfilesMixin._sanitize_smoothing_config({"enable": True, "time_ms": 999999})
         self.assertEqual(sm["time_ms"], 5000)
 
+    def test_debug_bundle_redaction_and_backup_roundtrip(self) -> None:
+        import asyncio
+        from hyperled.diagnostics import redact_log_text, redact_sensitive_dict
+
+        self.assertEqual(
+            redact_sensitive_dict({"host": "127.0.0.1", "rpc_secret": "abc", "nested": {"auth_token": "xyz"}}),
+            {"host": "127.0.0.1", "rpc_secret": "[REDACTED]", "nested": {"auth_token": "[REDACTED]"}},
+        )
+        self.assertNotIn(
+            "supersecret",
+            redact_log_text("HYPERLED_RPC_SECRET=supersecret hyperled_session=tok123 ?ticket=t999"),
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = RuntimeHost.from_standalone(
+                plugin_dir=root,
+                settings_dir=root / "cfg",
+                runtime_dir=root / "run",
+                user_home=root,
+                platform_mode="desktop",
+            )
+            ctrl = HyperledController(host=host)
+            ctrl.config["fps"] = 45
+            ctrl._save_config()
+            (ctrl.games_dir / "1245620.json").write_text('{"name": "Elden Ring"}', encoding="utf-8")
+
+            dbg = asyncio.run(ctrl.export_debug_bundle())
+            self.assertTrue(dbg["ok"])
+            self.assertEqual(dbg["bundle"]["hyperled"]["platform_mode"], "desktop")
+            self.assertIn("1245620", dbg["bundle"]["profiles"]["saved_ids"])
+
+            bak = asyncio.run(ctrl.export_backup_bundle())
+            self.assertTrue(bak["ok"])
+            self.assertEqual(bak["backup"]["settings"]["fps"], 45)
+            self.assertIn("1245620", bak["backup"]["profiles"])
+
+            # Restore into a fresh settings dir, verifying path traversal rejection
+            host2 = RuntimeHost.from_standalone(
+                plugin_dir=root,
+                settings_dir=root / "cfg2",
+                runtime_dir=root / "run2",
+                user_home=root,
+                platform_mode="desktop",
+            )
+            ctrl2 = HyperledController(host=host2)
+            payload = dict(bak["backup"])
+            payload["profiles"] = dict(payload["profiles"])
+            payload["profiles"]["../escape"] = {"bad": True}
+
+            res = asyncio.run(ctrl2.import_backup_bundle(payload))
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["imported_settings"])
+            self.assertEqual(res["imported_profiles"], 1)
+            self.assertEqual(res["skipped_profiles"], ["../escape"])
+            self.assertEqual(ctrl2.config["fps"], 45)
+            self.assertTrue((ctrl2.games_dir / "1245620.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
