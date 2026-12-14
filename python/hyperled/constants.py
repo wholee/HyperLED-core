@@ -41,6 +41,7 @@ DEFAULT_CONFIG = {
     "desktop_tray_icon": True,
     "auto_profile_switching": True,
     "web_ui_port": 8095,
+    "web_ui_lan_access": False,
     "debug_logging": False,
     "auto_check_updates": True,
     "notify_updates": True,

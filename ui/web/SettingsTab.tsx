@@ -6,6 +6,38 @@ interface MonitorEntry {
   label?: string;
 }
 
+interface StartupEffectCfg {
+  enable: boolean;
+  type: "effect" | "color";
+  effect: string;
+  color: [number, number, number];
+  duration_ms: number;
+}
+
+const DEFAULT_STARTUP_EFFECT: StartupEffectCfg = {
+  enable: true,
+  type: "effect",
+  effect: "Rainbow swirl fast",
+  color: [0, 0, 255],
+  duration_ms: 3000,
+};
+
+const rgbToHex = (rgb: [number, number, number]): string =>
+  "#" +
+  rgb
+    .map((v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0))).toString(16).padStart(2, "0"))
+    .join("");
+
+const hexToRgb = (hex: string): [number, number, number] => {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return [0, 0, 255];
+  return [
+    parseInt(clean.slice(0, 2), 16) || 0,
+    parseInt(clean.slice(2, 4), 16) || 0,
+    parseInt(clean.slice(4, 6), 16) || 0,
+  ];
+};
+
 export function SettingsTab({
   onBanner,
 }: {
@@ -15,19 +47,63 @@ export function SettingsTab({
   const [cfg, setCfg] = useState<Record<string, unknown>>({});
   const [monitors, setMonitors] = useState<MonitorEntry[]>([]);
   const [hasInternalPanel, setHasInternalPanel] = useState(true);
+  const [effects, setEffects] = useState<string[]>([]);
+  const [startupEffect, setStartupEffect] = useState<StartupEffectCfg>(DEFAULT_STARTUP_EFFECT);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadSettings = useCallback(async () => {
     try {
-      const [configRes, monRes, capRes] = await Promise.all([
+      const [configRes, monRes, capRes, effRes, fgRes] = await Promise.all([
         transport.call<Record<string, unknown>>("get_config"),
-        transport.call<{ monitors?: MonitorEntry[] }>("get_kms_monitors").catch(() => ({ monitors: [] })),
-        transport.call<{ has_internal_panel?: boolean }>("get_desktop_capture_info").catch(() => ({}) as { has_internal_panel?: boolean }),
+        transport.call<unknown>("get_kms_monitors").catch(() => []),
+        transport
+          .call<{ has_internal_panel?: boolean }>("get_desktop_capture_info")
+          .catch(() => ({}) as { has_internal_panel?: boolean }),
+        transport.call<string[]>("get_available_effects").catch(() => []),
+        transport.call<Partial<StartupEffectCfg>>("get_startup_effect").catch(() => ({} as Partial<StartupEffectCfg>)),
       ]);
       setCfg(configRes || {});
-      setMonitors(Array.isArray(monRes?.monitors) ? monRes.monitors : []);
+
+      const parsedMonitors: MonitorEntry[] = [];
+      if (Array.isArray(monRes)) {
+        for (const item of monRes) {
+          if (typeof item === "string" && item.trim()) {
+            parsedMonitors.push({ id: item.trim(), label: item.trim() });
+          } else if (item && typeof item === "object" && "id" in item) {
+            const obj = item as MonitorEntry;
+            if (obj.id) parsedMonitors.push(obj);
+          }
+        }
+      } else if (monRes && typeof monRes === "object" && Array.isArray((monRes as { monitors?: unknown[] }).monitors)) {
+        for (const item of (monRes as { monitors: MonitorEntry[] }).monitors) {
+          if (item?.id) parsedMonitors.push(item);
+        }
+      }
+      setMonitors(parsedMonitors);
+
       if (typeof capRes?.has_internal_panel === "boolean") {
         setHasInternalPanel(capRes.has_internal_panel);
+      }
+
+      if (Array.isArray(effRes)) {
+        setEffects(
+          effRes
+            .filter((n) => typeof n === "string" && !n.trim().toLowerCase().startsWith("music:"))
+            .sort((a, b) => a.localeCompare(b))
+        );
+      }
+
+      if (fgRes && typeof fgRes === "object") {
+        const rawColor = Array.isArray(fgRes.color) && fgRes.color.length >= 3
+          ? ([Number(fgRes.color[0]) || 0, Number(fgRes.color[1]) || 0, Number(fgRes.color[2]) || 0] as [number, number, number])
+          : DEFAULT_STARTUP_EFFECT.color;
+        setStartupEffect({
+          enable: fgRes.enable !== undefined ? Boolean(fgRes.enable) : DEFAULT_STARTUP_EFFECT.enable,
+          type: fgRes.type === "color" ? "color" : "effect",
+          effect: typeof fgRes.effect === "string" && fgRes.effect.trim() ? fgRes.effect.trim() : DEFAULT_STARTUP_EFFECT.effect,
+          color: rawColor,
+          duration_ms: Number(fgRes.duration_ms ?? DEFAULT_STARTUP_EFFECT.duration_ms),
+        });
       }
     } catch (e) {
       onBanner(`Failed loading settings: ${e instanceof Error ? e.message : String(e)}`, "err");
@@ -48,6 +124,15 @@ export function SettingsTab({
       onBanner("Plugin settings saved.", "ok");
     } catch (e) {
       onBanner(`Failed saving settings: ${e instanceof Error ? e.message : String(e)}`, "err");
+    }
+  };
+
+  const handleSaveStartupEffect = async () => {
+    try {
+      const msg = await transport.call<string>("save_startup_effect", startupEffect);
+      onBanner(msg || "Startup effect saved.", "ok");
+    } catch (e) {
+      onBanner(`Failed saving startup effect: ${e instanceof Error ? e.message : String(e)}`, "err");
     }
   };
 
@@ -77,7 +162,7 @@ export function SettingsTab({
   return (
     <main id="tab-settings" className="tab-panel">
       <section className="card">
-        <h2>Capture &amp; HDR Preferences</h2>
+        <h2>Capture, HDR &amp; Network Preferences</h2>
         <div className="form-grid">
           <label className="field">
             <span>Target Capture FPS</span>
@@ -135,8 +220,12 @@ export function SettingsTab({
               : []),
             ["exclude_steam_overlay", "Exclude Steam Overlay", "Capture only the active game window in Gaming Mode"],
             ["desktop_mode_capture", "Desktop Mode Capture", "Capture display via DRM/KMS or Wayland portal in Desktop Mode"],
+            ["always_send_bridge_data", "Always Send Bridge Data", "Keep streaming screen frames even when LEDs are turned off for the active profile"],
+            ["per_profile_capture_resolution", "Per-Profile Capture Resolution", "Configure capture width and height separately per profile"],
             ["auto_hdr", "Automatic HDR Detection & Tone Mapping", "Toggle HyperHDR 3D LUT automatically on 10-bit PQ/HLG signals"],
+            ["show_hdr_option", "Per-Game HDR Override", "Allow custom profiles to manually override Automatic HDR tone mapping"],
             ["desktop_tray_icon", "Desktop Mode Tray Icon", "Show HyperLED in the Linux Desktop system tray"],
+            ["web_ui_lan_access", "Allow LAN / Phone Access", "Bind Web UI to 0.0.0.0 so phones and tablets can connect via QR code or 6-digit PIN"],
             ["auto_profile_switching", "Automatic Desktop Profile Switching", "Switch profiles automatically based on running games and apps"],
             ["debug_logging", "Debug Logging", "Write verbose HyperLED, HyperHDR, and bridge logs"],
           ] as Array<[string, string, string]>
@@ -156,6 +245,73 @@ export function SettingsTab({
         <div className="save-bar">
           <button type="button" className="btn btn-primary btn-block" onClick={() => void handleSave()}>
             Save Plugin Settings
+          </button>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Startup Effect</h2>
+        <p className="hint">
+          Play an animation or solid color when HyperHDR starts (shared across all profiles).
+        </p>
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={startupEffect.enable}
+            onChange={(e) => setStartupEffect((prev) => ({ ...prev, enable: e.target.checked }))}
+          />
+          <span>
+            <strong>Enable Startup Effect</strong>
+          </span>
+        </label>
+        {startupEffect.enable ? (
+          <div className="form-grid">
+            <label className="field">
+              <span>Effect / Mode</span>
+              <select
+                value={startupEffect.type === "color" ? "__solid__" : startupEffect.effect}
+                onChange={(e) => {
+                  if (e.target.value === "__solid__") {
+                    setStartupEffect((prev) => ({ ...prev, type: "color" }));
+                  } else {
+                    setStartupEffect((prev) => ({ ...prev, type: "effect", effect: e.target.value }));
+                  }
+                }}
+              >
+                <option value="__solid__">Solid Color</option>
+                {effects.map((eff) => (
+                  <option key={eff} value={eff}>
+                    {eff}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {startupEffect.type === "color" ? (
+              <label className="field">
+                <span>Solid Color</span>
+                <input
+                  type="color"
+                  value={rgbToHex(startupEffect.color)}
+                  onChange={(e) => setStartupEffect((prev) => ({ ...prev, color: hexToRgb(e.target.value) }))}
+                />
+              </label>
+            ) : null}
+            <label className="field">
+              <span>Duration (ms)</span>
+              <input
+                type="number"
+                min={500}
+                max={60000}
+                step={250}
+                value={startupEffect.duration_ms}
+                onChange={(e) => setStartupEffect((prev) => ({ ...prev, duration_ms: Number(e.target.value) }))}
+              />
+            </label>
+          </div>
+        ) : null}
+        <div className="save-bar">
+          <button type="button" className="btn btn-primary btn-block" onClick={() => void handleSaveStartupEffect()}>
+            Save Startup Effect
           </button>
         </div>
       </section>

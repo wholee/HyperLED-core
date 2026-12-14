@@ -27,13 +27,27 @@ interface LiveStatusPayload {
   };
 }
 
+interface WebUiQrInfo {
+  lan_url: string;
+  base_url: string;
+  local_url: string;
+  lan_ip: string;
+  port: number;
+  lan_enabled: boolean;
+  pin: string;
+  ticket_ttl_s: number;
+  qr_data_uri: string;
+}
+
 export function WebApp() {
   const [authed, setAuthed] = useState(false);
   const [bootChecked, setBootChecked] = useState(false);
-  const [version, setVersion] = useState("2.5.1");
+  const [version, setVersion] = useState("2.6.0");
   const [pinHintPath, setPinHintPath] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [authError, setAuthError] = useState("");
+  const [qrModal, setQrModal] = useState<WebUiQrInfo | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     const hash = (window.location.hash || "").replace("#", "");
@@ -116,6 +130,25 @@ export function WebApp() {
       setAuthError("Invalid or expired PIN. Check the local PIN file or click the HyperLED tray icon.");
     }
   };
+
+  const openQrModal = useCallback(async () => {
+    setQrLoading(true);
+    try {
+      const info = await transport.call<WebUiQrInfo>("get_web_ui_qr_info", activeTab, true);
+      setQrModal(info);
+    } catch (e) {
+      showBanner(`QR code failed: ${e instanceof Error ? e.message : String(e)}`, "err");
+    } finally {
+      setQrLoading(false);
+    }
+  }, [activeTab, showBanner, transport]);
+
+  useEffect(() => {
+    if (authed && window.location.hash === "#qr") {
+      void openQrModal();
+      window.location.hash = "led-hardware";
+    }
+  }, [authed, openQrModal]);
 
   const toggleHyperhdr = async () => {
     try {
@@ -211,6 +244,9 @@ export function WebApp() {
               </div>
             </div>
             <div className="topbar-actions">
+              <button type="button" className="btn" disabled={qrLoading} onClick={() => void openQrModal()}>
+                {qrLoading ? "Loading QR..." : "Phone QR"}
+              </button>
               <button type="button" className="btn" onClick={() => void toggleHyperhdr()}>
                 {status.running ? "Stop HyperHDR" : "Start HyperHDR"}
               </button>
@@ -262,6 +298,34 @@ export function WebApp() {
           ) : null}
           {activeTab === "profile" ? <ProfilesTab onBanner={showBanner} /> : null}
           {activeTab === "settings" ? <SettingsTab onBanner={showBanner} /> : null}
+
+          {qrModal ? (
+            <div className="modal-backdrop" onClick={() => setQrModal(null)}>
+              <div className="card qr-modal" onClick={(e) => e.stopPropagation()}>
+                <h2>Phone / Tablet Web UI</h2>
+                <div className="qr-frame">
+                  <img src={qrModal.qr_data_uri} alt="HyperLED Web UI QR Code" width={220} height={220} />
+                </div>
+                <div className="qr-url">{qrModal.base_url}</div>
+                {qrModal.pin ? (
+                  <div className="qr-pin">
+                    Fallback 6-digit PIN: <code>{qrModal.pin}</code>
+                  </div>
+                ) : null}
+                <p className="muted">
+                  Scan with your phone or tablet on the same Wi-Fi network. The link signs in automatically for 5 minutes (use the PIN if it expires).
+                </p>
+                <div className="action-row" style={{ justifyContent: "center" }}>
+                  <button type="button" className="btn" disabled={qrLoading} onClick={() => void openQrModal()}>
+                    {qrLoading ? "Refreshing..." : "Refresh QR"}
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={() => setQrModal(null)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       </HyperledPrimitivesProvider>
     </HyperledTransportProvider>

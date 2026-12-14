@@ -203,6 +203,34 @@ class WebAuthTests(unittest.TestCase):
         )
         self.assertFalse(bad_origin)
 
+        ok_lan, _ = validate_http_host_and_origin(
+            {"host": "192.168.0.62:8095", "origin": "http://192.168.0.62:8095"},
+            allowed_port=8095,
+            allow_lan_hosts=True,
+        )
+        self.assertTrue(ok_lan)
+
+        bad_lan_csrf, _ = validate_http_host_and_origin(
+            {"host": "192.168.0.62:8095", "origin": "http://evil.local:8095"},
+            allowed_port=8095,
+            allow_lan_hosts=True,
+        )
+        self.assertFalse(bad_lan_csrf)
+
+    def test_qr_code_svg_generation(self):
+        from hyperled_core import generate_qr_matrix, generate_qr_svg
+
+        url = "http://192.168.0.62:8095/auth?ticket=abc123XYZ_0123456789&tab=led-hardware#led-hardware"
+        mat = generate_qr_matrix(url)
+        self.assertGreaterEqual(len(mat), 21)
+        self.assertEqual(len(mat), len(mat[0]))
+        # Dark module at (size - 8, 8) per ISO 18004
+        self.assertTrue(mat[len(mat) - 8][8])
+        svg = generate_qr_svg(url)
+        self.assertTrue(svg.startswith("<svg "))
+        self.assertIn('fill="#ffffff"', svg)
+        self.assertIn('fill="#000000"', svg)
+
 
 if __name__ == "__main__":
     unittest.main()
